@@ -1,7 +1,8 @@
-import { useEffect, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useEffect, useState, type ComponentType } from "react";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import ReactPaginateModule from "react-paginate";
+import type { ReactPaginateProps } from "react-paginate";
 import toast, { Toaster } from "react-hot-toast";
-import Pagination from "../Pagination/Pagination";
 
 import SearchBar from "../SearchBar/SearchBar";
 import MovieGrid from "../MovieGrid/MovieGrid";
@@ -11,59 +12,76 @@ import MovieModal from "../MovieModal/MovieModal";
 
 import { fetchMovies } from "../../services/movieService";
 import type { Movie } from "../../types/movie";
-import styles from "./App.module.css";
+import css from "./App.module.css";
+
+type ModuleWithDefault<T> = {
+  default: T;
+};
+
+const ReactPaginate = (
+  ReactPaginateModule as unknown as ModuleWithDefault<
+    ComponentType<ReactPaginateProps>
+  >
+).default;
 
 export default function App() {
   const [query, setQuery] = useState<string>("");
   const [page, setPage] = useState<number>(1);
   const [selectedMovie, setSelectedMovie] = useState<Movie | null>(null);
 
-  const { data, isLoading, isError } = useQuery({
+  const { data, isLoading, isError, isSuccess } = useQuery({
     queryKey: ["movies", query, page],
     queryFn: () => fetchMovies({ query, page }),
     enabled: query.trim() !== "",
+    placeholderData: keepPreviousData,
   });
 
   const movies = data?.results ?? [];
   const totalPages = data?.total_pages ?? 0;
 
   useEffect(() => {
-    if (query.trim() !== "" && data?.results.length === 0) {
+    if (isSuccess && query.trim() !== "" && movies.length === 0) {
       toast.error("No movies found for your request.");
     }
-  }, [query, data?.results.length]);
+  }, [isSuccess, query, movies.length]);
 
-  const handleSearch = (newQuery: string) => {
+  const handleSearch = (newQuery: string): void => {
     setQuery(newQuery);
     setPage(1);
     setSelectedMovie(null);
   };
 
-  const handleSelectMovie = (movie: Movie) => {
+  const handleSelectMovie = (movie: Movie): void => {
     setSelectedMovie(movie);
   };
 
-  const handleCloseModal = () => {
+  const handleCloseModal = (): void => {
     setSelectedMovie(null);
   };
 
   return (
-    <div className={styles.app}>
+    <div className={css.app}>
       <Toaster position="top-right" />
       <SearchBar onSubmit={handleSearch} />
 
       {isLoading && <Loader />}
       {isError && <ErrorMessage />}
 
-      {!isLoading && !isError && movies.length > 0 && (
+      {isSuccess && movies.length > 0 && (
         <MovieGrid movies={movies} onSelect={handleSelectMovie} />
       )}
 
-      {!isLoading && !isError && totalPages > 1 && (
-        <Pagination
-          totalPages={totalPages}
-          currentPage={page}
-          onPageChange={setPage}
+      {isSuccess && totalPages > 1 && (
+        <ReactPaginate
+          pageCount={totalPages}
+          pageRangeDisplayed={5}
+          marginPagesDisplayed={1}
+          onPageChange={({ selected }) => setPage(selected + 1)}
+          forcePage={page - 1}
+          containerClassName={css.pagination}
+          activeClassName={css.active}
+          nextLabel="→"
+          previousLabel="←"
         />
       )}
 
