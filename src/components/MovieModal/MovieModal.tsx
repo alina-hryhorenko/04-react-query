@@ -52,7 +52,7 @@ export default function MovieModal({ movie, onClose }: MovieModalProps) {
 
         <img
           src={`${IMAGE_BASE_URL}${movie.backdrop_path}`}
-          alt="movie_title"
+          alt={movie.title}
           className={styles.image}
         />
 
